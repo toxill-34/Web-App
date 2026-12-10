@@ -14,7 +14,7 @@ small{color:#94a3b8}
 </head>
 <body>
 <div class="box">
-<h2>🌐 SD-WAN</h2>
+<h2>🌐 CRAWL</h2>
 <p><small>Secure Controller Login</small></p>
 <input type="text" id="user" placeholder="Username">
 <input type="password" id="pass" placeholder="Password">
@@ -26,13 +26,11 @@ small{color:#94a3b8}
 function login(){
   let u = document.getElementById('user').value;
   let p = document.getElementById('pass').value;
-  if(u === 'admin' && p === 'sdwan123'){
     sessionStorage.setItem('loggedIn','yes');
     window.location.href = 'index.html';
   } else {
     document.getElementById('err').style.display = 'block';
   }
-}
 // Press Enter to login
 document.getElementById('pass').addEventListener('keyup', function(e){ if(e.key==='Enter') login(); });
 </script>
