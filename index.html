@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html>
-<head>
+<head <button onclick="logout()" style="width:auto;padding:6px 12px;background:#dc2626">Logout</button>
+<script>function logout(){ sessionStorage.removeItem('loggedIn'); window.location.href='login.html'; }</script>>
+  <script>
+if(sessionStorage.getItem('loggedIn') !== 'yes'){
+  window.location.href = 'login.html';
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRAWL Simulator v2 - Fixed Links</title>
 <style>
