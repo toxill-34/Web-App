@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SD-WAN Simulator - Krist Networks</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Arial;background:#0f172a;color:white}
+header{background:#1e293b;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px} header span{font-size:12px;color:#94a3b8}
+.wrap{display:grid;grid-template-columns:250px 1fr 260px;gap:12px;padding:12px}
+.card{background:#1e293b;border-radius:14px;padding:14px}
+.card h3{margin:0 0 10px;font-size:14px;color:#38bdf8}
+button{width:100%;padding:10px;margin:5px 0;border:none;border-radius:8px;cursor:pointer;font-weight:bold;background:#334155;color:white}
+button.active{background:#2563eb}
+button.danger{background:#dc2626}
+button.success{background:#16a34a}
+.small{font-size:12px;color:#cbd5e1;line-height:1.5}
+.stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #334155;font-size:13px}
+.stat b{color:#4ade80}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:bold}
+.ok{background:#14532d;color:#4ade80} .warn{background:#713f12;color:#facc15} .down{background:#7f1d1d;color:#fca5a5}
+#topo{background:#020617;border-radius:14px;padding:10px;position:relative;min-height:520px;overflow:hidden}
+.node{position:absolute;width:110px;text-align:center;background:#1e293b;border:2px solid #38bdf8;border-radius:12px;padding:8px;cursor:pointer;z-index:3}
+.node small{display:block;font-size:11px;color:#94a3b8}
+.node.active{border-color:#4ade80;box-shadow:0 0 0 3px #22c55e55}
+.node.hq{border-color:#facc15} .node.cloud{border-color:#c084fc}
+.link-label{position:absolute;background:#0f172a;border:1px solid #334155;padding:3px 6px;border-radius:6px;font-size:11px;z-index:2;cursor:pointer}
+.log{height:140px;overflow:auto;background:#020617;border-radius:8px;padding:8px;font-size:12px;line-height:1.6}
+@media(max-width:900px){.wrap{grid-template-columns:1fr} #topo{min-height:560px}}
+</style>
+</head>
+<body>
+<header><h1>🌐 SD-WAN - Live Network Simulator</h1><span>Controller: Online • v2.4 • Krist Networks</span></header>
+
+<div class="wrap">
+  <!-- LEFT -->
+  <div>
+    <div class="card">
+      <h3>1. Choose Application Traffic</h3>
+      <button onclick="selectApp('voip',this)" class="active">📞 VoIP - Voice Call</button>
+      <button onclick="selectApp('video',this)">🎥 Video - Zoom / Teams</button>
+      <button onclick="selectApp('erp',this)">🏢 ERP - SAP / Business App</button>
+      <button onclick="selectApp('cloud',this)">☁️ Office 365 / Cloud</button>
+      <button onclick="selectApp('backup',this)">💾 Backup / Bulk Data</button>
+      <div class="small" id="appInfo" style="margin-top:10px">VoIP needs: Latency &lt; 100ms, Jitter &lt; 20ms, Loss &lt; 1%. SD-WAN will pick the BEST link.</div>
+    </div>
+    <div class="card">
+      <h3>2. Simulate Link Failure</h3>
+      <p class="small">Click a link label on the map to break / fix it, or use buttons:</p>
+      <button class="danger" onclick="toggleLink('mpls')">💥 Break MPLS - Branch 1</button>
+      <button class="danger" onclick="toggleLink('broadband')">💥 Break Broadband - Branch 1</button>
+      <button class="success" onclick="fixAll()">✅ Fix All Links</button>
+      <button onclick="randomFail()">🎲 Random Failure Test</button>
+    </div>
+    <div class="card"><h3>How SD-WAN Works</h3><p class="small">1. Controller measures all links every 1 sec<br>2. Picks best link per app (not per site)<br>3. If link fails, traffic moves in &lt; 1 sec, no drop<br>4. MPLS = expensive but stable<br>5. Broadband = cheap, fast<br>6. 4G = backup</p></div>
+  </div>
+
+  <!-- CENTER TOPOLOGY -->
+  <div id="topo">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8"><span>🟢 Live Topology - Click any node or link</span><span id="clock">Uptime: 99.99%</span></div>
+    <!-- Nodes -->
+    <div class="node hq" style="left:42%;top:8%" onclick="showNode('HQ - Nairobi')">🏢 HQ - Nairobi<small>Controller + Firewall</small><span class="badge ok">ONLINE</span></div>
+    <div class="node" style="left:5%;top:42%" onclick="showNode('Branch 1 - Kisumu')">🏬 Branch 1 - Kisumu<small>25 Users</small><span class="badge ok" id="b1-status">ONLINE</span></div>
+    <div class="node" style="left:42%;top:62%" onclick="showNode('Branch 2 - Mombasa')">🏬 Branch 2 - Mombasa<small>40 Users</small><span class="badge ok">ONLINE</span></div>
+    <div class="node" style="left:78%;top:42%" onclick="showNode('Branch 3 - Eldoret')">🏬 Branch 3 - Eldoret<small>18 Users</small><span class="badge ok">ONLINE</span></div>
+    <div class="node cloud" style="left:78%;top:8%" onclick="showNode('Cloud - AWS / Azure')">☁️ Cloud<small>AWS + Office 365</small><span class="badge ok">ONLINE</span></div>
+    <div class="node" style="left:5%;top:8%" onclick="showNode('Data Center')">🖥️ Data Center<small>ERP / SAP Server</small><span class="badge ok">ONLINE</span></div>
+
+    <!-- Link labels -->
+    <div class="link-label" id="label-mpls" onclick="toggleLink('mpls')" style="left:18%;top:32%">🔵 MPLS 45ms • Click to Break</div>
+    <div class="link-label" id="label-broadband" onclick="toggleLink('broadband')" style="left:22%;top:50%">🟢 Broadband 28ms • Click to Break</div>
+    <div class="link-label" id="label-lte" onclick="toggleLink('lte')" style="left:20%;top:68%">🟠 4G/LTE 85ms • Backup</div>
+
+    <svg width="100%" height="420" style="position:absolute;top:60px;left:0;z-index:1">
+      <line id="line-mpls" x1="18%" y1="50%" x2="45%" y2="20%" stroke="#3b82f6" stroke-width="3" stroke-dasharray="8 4"/>
+      <line id="line-broadband" x1="18%" y1="52%" x2="45%" y2="25%" stroke="#22c55e" stroke-width="3"/>
+      <line id="line-lte" x1="18%" y1="55%" x2="45%" y2="30%" stroke="#f97316" stroke-width="2" stroke-dasharray="4 4"/>
+      <line x1="48%" y1="18%" x2="80%" y2="15%" stroke="#a855f7" stroke-width="3"/>
+      <line x1="50%" y1="70%" x2="82%" y2="50%" stroke="#22c55e" stroke-width="2"/>
+      <line x1="15%" y1="15%" x2="42%" y2="15%" stroke="#eab308" stroke-width="2"/>
+    </svg>
+    <div style="position:absolute;bottom:10px;left:10px;right:10px" class="small"><b>Active Path for <span id="pathApp">VoIP</span>:</b> <span id="activePath" style="color:#4ade80">Branch 1 → Broadband (28ms) → HQ → Data Center</span><br><span id="pathReason">Reason: Lowest latency + Lowest jitter for voice. MPLS is backup.</span></div>
+  </div>
+
+  <!-- RIGHT -->
+  <div>
+    <div class="card"><h3>📊 Live Link Health - Branch 1</h3>
+      <div class="stat"><span>🔵 MPLS</span><span><b id="mpls-lat">45ms</b> • <span id="mpls-state" class="badge ok">UP</span></span></div>
+      <div class="stat"><span>🟢 Broadband</span><span><b id="bb-lat">28ms</b> • <span id="bb-state" class="badge ok">UP</span></span></div>
+      <div class="stat"><span>🟠 4G / LTE</span><span><b id="lte-lat">85ms</b> • <span id="lte-state" class="badge ok">UP</span></span></div>
+      <div class="stat"><span>Packet Loss</span><span><b id="loss">0.2%</b></span></div>
+      <div class="stat"><span>Jitter</span><span><b id="jitter">8ms</b></span></div>
+      <div class="stat"><span>Cost / Month</span><span><b>KES 45,000 saved</b></span></div>
+    </div>
+    <div class="card"><h3>📝 SD-WAN Controller Log</h3><div class="log" id="log">> Controller connected...<br>> Measuring links...<br>> VoIP routed via Broadband<br></div></div>
+    <div class="card"><h3>Node Info</h3><p class="small" id="nodeInfo">Click any site on the map to see details.</p></div>
+  </div>
+</div>
+
+<script>
+let currentApp='voip';
+let links={mpls:true,broadband:true,lte:true};
+let base={mpls:45,broadband:28,lte:85};
+
+function log(msg){let l=document.getElementById('log'); l.innerHTML+='> '+msg+'<br>'; l.scrollTop=l.scrollHeight;}
+function selectApp(app,btn){
+  document.querySelectorAll('button').forEach(b=>{if(b.textContent.includes('VoIP')||b.textContent.includes('Video')||b.textContent.includes('ERP')||b.textContent.includes('Office')||b.textContent.includes('Backup')) b.classList.remove('active')});
+  btn.classList.add('active'); currentApp=app;
+  let info={voip:'VoIP needs: Latency < 100ms, Jitter < 20ms, Loss < 1%. SD-WAN will pick BEST link.',video:'Video needs: High bandwidth, Latency < 150ms. Picks Broadband.',erp:'ERP needs: Stable + Secure. Prefers MPLS to Data Center.',cloud:'Office 365 needs: Direct Internet Breakout. Goes straight to Cloud, not via HQ.',backup:'Backup: Low priority, can use any cheap link, even slow LTE.'};
+  document.getElementById('appInfo').innerHTML=info[app];
+  document.getElementById('pathApp').innerText=btn.innerText;
+  updatePath(); log('App changed to '+btn.innerText+' - Recalculating best path...');
+}
+function updatePath(){
+  let chosen=null;
+  if(currentApp==='erp'){ chosen = links.mpls ? 'MPLS' : (links.broadband ? 'Broadband' : 'LTE'); }
+  else if(currentApp==='cloud'){ chosen = links.broadband ? 'Broadband (Direct to Cloud)' : (links.lte ? 'LTE' : 'MPLS'); }
+  else if(currentApp==='backup'){ chosen = links.broadband ? 'Broadband' : (links.lte ? 'LTE' : 'MPLS'); }
+  else { // voip/video - lowest latency among UP links
+    let candidates=[]; if(links.mpls) candidates.push(['MPLS',base.mpls]); if(links.broadband) candidates.push(['Broadband',base.broadband]); if(links.lte) candidates.push(['LTE',base.lte]);
+    candidates.sort((a,b)=>a[1]-b[1]); chosen = candidates.length? candidates[0][0]+' ('+candidates[0][1]+'ms)' : 'NO LINK - OFFLINE';
+  }
+  document.getElementById('activePath').innerText='Branch 1 → '+chosen+' → '+(currentApp==='cloud'?'Cloud':'HQ / Data Center');
+  if(chosen.includes('NO LINK')) document.getElementById('activePath').style.color='#f87171'; else document.getElementById('activePath').style.color='#4ade80';
+  document.getElementById('pathReason').innerText = chosen.includes('NO LINK') ? 'All links down! Check cables.' : 'SD-WAN auto-selected best link for '+currentApp+' based on latency, jitter, loss.';
+}
+function toggleLink(name){
+  links[name]=!links[name];
+  let stateEl=document.getElementById(name==='mpls'?'mpls-state':name==='broadband'?'bb-state':'lte-state');
+  let line=document.getElementById('line-'+name);
+  let label=document.getElementById('label-'+name);
+  if(links[name]){ stateEl.innerText='UP'; stateEl.className='badge ok'; if(line) line.style.opacity='1'; if(label) label.style.opacity='1'; log(name.toUpperCase()+' link RESTORED. Traffic rebalanced.'); }
+  else{ stateEl.innerText='DOWN'; stateEl.className='badge down'; if(line) line.style.opacity='0.15'; if(label) label.style.opacity='0.6'; log('⚠️ '+name.toUpperCase()+' link FAILED! Failover in 0.8s...'); }
+  updatePath();
+}
+function fixAll(){ ['mpls','broadband','lte'].forEach(n=>{ if(!links[n]) toggleLink(n); }); log('All links fixed.'); }
+function randomFail(){ let keys=Object.keys(links); let r=keys[Math.floor(Math.random()*keys.length)]; toggleLink(r); }
+function showNode(name){ document.getElementById('nodeInfo').innerHTML='<b>'+name+'</b><br>SD-WAN Edge: Online<br>Links: MPLS + Broadband + 4G<br>Firewall: Enabled<br>Last failover: 0.8s'; log('Viewing '+name); }
+setInterval(()=>{
+  if(links.mpls) document.getElementById('mpls-lat').innerText=(42+Math.floor(Math.random()*8))+'ms';
+  if(links.broadband) document.getElementById('bb-lat').innerText=(24+Math.floor(Math.random()*10))+'ms';
+  if(links.lte) document.getElementById('lte-lat').innerText=(80+Math.floor(Math.random()*15))+'ms';
+  document.getElementById('loss').innerText=(Math.random()*0.8).toFixed(1)+'%';
+  document.getElementById('jitter').innerText=(5+Math.floor(Math.random()*8))+'ms';
+  document.getElementById('clock').innerText='Uptime: 99.99% • '+new Date().toLocaleTimeString();
+},2000);
+updatePath();
+</script>
+</body>
+</html>
