@@ -20,15 +20,19 @@ small{color:#94a3b8}
 <input type="password" id="pass" placeholder="Password">
 <button onclick="login()">Login</button>
 <div class="error" id="err">❌ Wrong username or password</div>
+<p style="margin-top:15px"><small> user = <b>admin</b> / pass = <b>sdwan123</b></small></p>
+</div>
 <script>
 function login(){
   let u = document.getElementById('user').value;
   let p = document.getElementById('pass').value;
+  if(u === 'admin' && p === 'sdwan123'){
     sessionStorage.setItem('loggedIn','yes');
     window.location.href = 'index.html';
   } else {
     document.getElementById('err').style.display = 'block';
   }
+}
 // Press Enter to login
 document.getElementById('pass').addEventListener('keyup', function(e){ if(e.key==='Enter') login(); });
 </script>
